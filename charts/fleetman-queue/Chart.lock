@@ -1,0 +1,6 @@
+dependencies:
+- name: fleetman-chart-library
+  repository: file://../fleetman-chart-library
+  version: 0.1.0
+digest: sha256:c3e703ee389f8522f6a14965c658a1a26ff65aa391b5c944a30f6d1e645b34e9
+generated: "2026-11-27T14:54:26.785482259+01:00"
