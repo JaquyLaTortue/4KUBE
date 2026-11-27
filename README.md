@@ -1,1 +1,295 @@
-# 4KUBE
+# 4KUBE — Fleetman sur Kubernetes (Helm + Argo CD)
+
+Déploiement de l'application distribuée **Fleetman** (suivi en temps réel d'une flotte de véhicules) sur un cluster Kubernetes. Chaque composant est packagé en chart Helm, et l'ensemble est déployé et maintenu par **Argo CD** à partir de ce dépôt, qui est la seule source de vérité.
+
+## Sommaire
+
+1. [Architecture](#1-architecture)
+2. [Organisation du dépôt](#2-organisation-du-dépôt)
+3. [Prérequis](#3-prérequis)
+4. [Installation : du cluster vide à l'application déployée](#4-installation--du-cluster-vide-à-lapplication-déployée)
+5. [Vérifier le déploiement](#5-vérifier-le-déploiement)
+6. [Modifier l'application](#6-modifier-lapplication)
+7. [Choix techniques](#7-choix-techniques)
+8. [Résistance à la perte d'un nœud](#8-résistance-à-la-perte-dun-nœud)
+9. [Preuves de fonctionnement](#9-preuves-de-fonctionnement)
+10. [Équipe](#10-équipe)
+
+---
+
+## 1. Architecture
+
+| Composant | Image | Port | Rôle |
+|---|---|---|---|
+| `fleetman-queue` | `supinfo4kube/queue` | 61616 | File de messages ActiveMQ |
+| `fleetman-position-simulator` | `supinfo4kube/position-simulator` | — | Génère les positions des véhicules et les envoie dans la queue |
+| `fleetman-position-tracker` | `supinfo4kube/position-tracker` | 8080 | Lit la queue, stocke les positions dans MongoDB, expose une API REST |
+| `fleetman-mongodb` | `mongo` | 27017 | Base de données du tracker |
+| `fleetman-api-gateway` | `supinfo4kube/api-gateway` | 8080 | Point d'entrée de l'API pour le front |
+| `fleetman-web-app` | `supinfo4kube/web-app` | 80 | Front Angular servi par nginx, qui proxifie `/api/` vers l'api-gateway |
+
+Flux :
+
+```
+position-simulator ──► queue ──► position-tracker ──► mongodb
+                                       ▲
+navigateur ──► web-app (nginx) ──► api-gateway
+```
+
+Tous les composants tournent dans le namespace `fleetman`. Les Services sont en `ClusterIP` : aucun composant n'est exposé directement hors du cluster.
+
+---
+
+## 2. Organisation du dépôt
+
+```
+.
+├── argocd/
+│   ├── values.yaml                 # Values de l'installation d'Argo CD
+│   ├── root-app.yaml               # Application racine (app of apps) : seul fichier appliqué à la main
+│   ├── apps/
+│   │   ├── argocd-self-managed.yaml  # Argo CD se gère lui-même (chart officiel, version figée)
+│   │   ├── platform.yaml             # Déploie argocd/platform/
+│   │   └── fleetman.yaml             # ApplicationSet : une Application par composant
+│   └── platform/
+│       └── namespace.yaml          # Namespace fleetman
+├── charts/
+│   ├── fleetman-chart-library/     # Library chart : modèles communs (Deployment, Service)
+│   ├── fleetman-queue/
+│   ├── fleetman-position-simulator/
+│   ├── fleetman-position-tracker/
+│   ├── fleetman-mongodb/
+│   ├── fleetman-api-gateway/
+│   └── fleetman-web-app/
+├── cluster/
+│   └── kind-config.yaml            # Cluster local : 1 control-plane + 2 workers
+└── README.md
+```
+
+### Library chart et charts de composants
+
+La library `fleetman-chart-library` (`type: library`) contient les modèles communs :
+
+- `_deployment.tpl` : `define "fleetman-chart-library.deployment.tpl"` ;
+- `_service.tpl` : `define "fleetman-chart-library.service.tpl"`.
+
+Chaque composant déclare la library en dépendance dans son `Chart.yaml` :
+
+```yaml
+dependencies:
+  - name: fleetman-chart-library
+    version: 0.1.0
+    repository: file://../fleetman-chart-library
+```
+
+Ses templates se limitent à un appel :
+
+```yaml
+# templates/deployment.yaml
+{{ include "fleetman-chart-library.deployment.tpl" . }}
+```
+
+Tout ce qui varie d'un composant à l'autre (image, tag, réplicas, ports, variables d'environnement) se règle dans le `values.yaml` du composant. Le nom des ressources vient du nom du chart (`.Chart.Name`).
+
+---
+
+## 3. Prérequis
+
+| Outil | Version testée | Installation (Windows) |
+|---|---|---|
+| Docker Desktop | _à compléter_ | 8 Go de RAM minimum dans Settings → Resources |
+| kind | _à compléter_ | `winget install Kubernetes.kind` |
+| kubectl | _à compléter_ | `winget install Kubernetes.kubectl` |
+| Helm | _à compléter_ | `winget install Helm.Helm` |
+
+Il faut aussi un **token GitHub en lecture seule** sur ce dépôt (privé) : GitHub → Settings → Developer settings → Fine-grained tokens → accès au dépôt `4KUBE`, permission *Contents: Read-only*.
+
+---
+
+## 4. Installation : du cluster vide à l'application déployée
+
+Toutes les commandes se lancent depuis la racine du dépôt cloné.
+
+### 4.1 Créer le cluster
+
+```bash
+kind create cluster --name fleetman --config cluster/kind-config.yaml
+kubectl get nodes
+```
+
+Résultat attendu : 3 nœuds `Ready` (1 control-plane, 2 workers).
+
+### 4.2 Installer Argo CD (chart officiel, version figée)
+
+```bash
+helm repo add argo https://argoproj.github.io/argo-helm
+helm repo update
+helm upgrade --install argocd argo/argo-cd -n argocd --create-namespace \
+  --version 10.20.0 -f argocd/values.yaml --wait
+```
+
+> La version du chart (`10.20.0`) doit être identique à `targetRevision` dans `argocd/apps/argocd-self-managed.yaml`. Une fois démarré, Argo CD reprend la gestion de sa propre installation depuis ce dépôt.
+
+### 4.3 Donner à Argo CD l'accès au dépôt privé
+
+Les identifiants sont créés directement dans le cluster et ne sont **jamais** committés :
+
+```bash
+kubectl create secret generic repo-4kube -n argocd \
+  --from-literal=type=git \
+  --from-literal=url=https://github.com/JaquyLaTortue/4KUBE.git \
+  --from-literal=username=<UTILISATEUR_GITHUB> \
+  --from-literal=password=<TOKEN_LECTURE_SEULE>
+
+kubectl label secret repo-4kube -n argocd argocd.argoproj.io/secret-type=repository
+```
+
+### 4.4 Déployer toute l'application
+
+Une seule commande :
+
+```bash
+kubectl apply -f argocd/root-app.yaml
+```
+
+L'Application racine `fleetman-root` lit `argocd/apps/` et crée :
+
+- `argocd` : Argo CD géré par lui-même ;
+- `fleetman-platform` : le namespace `fleetman` ;
+- l'ApplicationSet `fleetman`, qui génère une Application par composant (`fleetman-queue`, `fleetman-mongodb`, `fleetman-position-simulator`, `fleetman-position-tracker`, `fleetman-api-gateway`, `fleetman-web-app`).
+
+Toutes les Applications sont en synchronisation automatique avec `prune` (ce qui est supprimé du dépôt est supprimé du cluster) et `selfHeal` (toute modification manuelle du cluster est annulée).
+
+### 4.5 Accéder à l'interface d'Argo CD
+
+```bash
+# Mot de passe de l'utilisateur admin
+kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d
+
+kubectl port-forward -n argocd svc/argocd-server 8081:443
+```
+
+Ouvrir https://localhost:8081 (utilisateur `admin`).
+
+### 4.6 Accéder à l'application
+
+> _À remplacer par l'accès via la Gateway API une fois celle-ci en place (Q8)._
+
+En attendant :
+
+```bash
+kubectl port-forward -n fleetman svc/fleetman-web-app 8080:80
+```
+
+Ouvrir http://localhost:8080. Les véhicules apparaissent sur la carte après une à deux minutes.
+
+---
+
+## 5. Vérifier le déploiement
+
+```bash
+# Toutes les Applications doivent être Synced / Healthy
+kubectl get applications -n argocd
+
+# Tous les Pods en Running, répartis sur les workers
+kubectl get pods -n fleetman -o wide
+
+# Services
+kubectl get svc -n fleetman
+```
+
+En cas de problème :
+
+```bash
+kubectl describe pod -n fleetman <pod>
+kubectl logs -n fleetman deploy/fleetman-position-tracker
+```
+
+---
+
+## 6. Modifier l'application
+
+On ne modifie **jamais** le cluster à la main : toute modification passe par un commit sur `main`.
+
+Exemple : passer la web-app à 2 réplicas.
+
+1. Dans `charts/fleetman-web-app/values.yaml`, remplacer `replicaCount: 1` par `replicaCount: 2`.
+2. Committer et pousser :
+   ```bash
+   git commit -am "feat(web-app): scale to 2 replicas"
+   git push
+   ```
+3. Argo CD détecte le changement (vérification toutes les 30 s, réglée par `timeout.reconciliation` dans `argocd/values.yaml`) et déploie le second Pod.
+
+Changer de version d'image fonctionne de la même façon : il suffit de modifier `image.tag` dans le `values.yaml` du composant.
+
+Pour vérifier un chart en local avant de pousser :
+
+```bash
+cd charts/fleetman-<composant>
+helm dependency update
+helm lint .
+helm template test . -n fleetman
+```
+
+> Les dépendances téléchargées (`charts/*/charts/`) ne sont pas versionnées : Argo CD les reconstruit à chaque synchronisation.
+
+---
+
+## 7. Choix techniques
+
+| Sujet | Choix | Justification |
+|---|---|---|
+| Cluster | kind, 1 control-plane + 2 workers | _à compléter_ |
+| Namespace | `fleetman` | Le profil `production-microservice` visait `default` : les adresses sont surchargées par variables d'environnement (voir ci-dessous) |
+| Images | tags `1.1.0` (x86-64) | Tags figés ; `1.0.1` (`1.0.0` pour la web-app) sur ARM64 |
+| MongoDB | `mongo:8.0.15` | `mongo:3.6.23` n'est plus maintenue ; _version exacte à confirmer_ |
+| GitOps | App of apps + ApplicationSet | Une seule commande pour tout déployer ; un composant ajouté = une ligne dans l'ApplicationSet |
+| Argo CD | Chart officiel `argo/argo-cd` 10.20.0, géré par lui-même | Version figée ; mise à jour d'Argo CD par commit |
+| Gateway API | _à compléter (Q8)_ | |
+| Secrets | _à compléter (Q11)_ | |
+
+### Adaptation des adresses au namespace
+
+Les adresses codées en dur dans le profil `production-microservice` sont surchargées dans les `values.yaml` :
+
+| Composant | Variable | Valeur |
+|---|---|---|
+| position-simulator, position-tracker | `SPRING_ACTIVEMQ_BROKER_URL` | `tcp://fleetman-queue.<namespace>.svc.cluster.local:61616` |
+| position-tracker | `SPRING_DATA_MONGODB_HOST` | `fleetman-mongodb.<namespace>.svc.cluster.local` |
+| api-gateway | `POSITION_TRACKER_URL` | `fleetman-position-tracker.<namespace>.svc.cluster.local:8080` |
+| web-app | _ConfigMap nginx (à compléter)_ | `fleetman-api-gateway.<namespace>.svc.cluster.local:8080` |
+
+`<namespace>` est rempli automatiquement par Helm (`{{ .Release.Namespace }}`).
+
+---
+
+## 8. Résistance à la perte d'un nœud
+
+> _À compléter (Q5) : réplicas, répartition sur les nœuds, PodDisruptionBudget, comportement de MongoDB et de la queue, choix du stockage._
+
+---
+
+## 9. Preuves de fonctionnement
+
+> _À compléter : captures et sorties de commandes dans `docs/preuves/`._
+
+- [ ] `kubectl get nodes` et `kubectl get pods -n fleetman -o wide`
+- [ ] Interface Argo CD : toutes les Applications Synced / Healthy
+- [ ] Un commit qui déclenche un déploiement
+- [ ] Une modification manuelle annulée par Argo CD (self-heal)
+- [ ] L'application accessible via la Gateway
+- [ ] L'application toujours fonctionnelle après l'arrêt d'un worker
+
+---
+
+## 10. Équipe
+
+| Membre | Contribution |
+|---|---|
+| _Prénom Nom_ | _à compléter_ |
+| _Prénom Nom_ | _à compléter_ |
+| _Prénom Nom_ | _à compléter_ |
+| _Prénom Nom_ | _à compléter_ |
+
+Convention de commits : [Conventional Commits](https://www.conventionalcommits.org/) (`feat`, `fix`, `docs`, `refactor`, `chore`…).
