@@ -1,0 +1,10 @@
+replicaCount: 1   # 1 seul : 2 simulateurs enverraient chaque position en double
+image:
+  repository: supinfo4kube/position-simulator
+  tag: "1.1.0"
+env:
+  - name: SPRING_PROFILES_ACTIVE
+    value: production-microservice
+  - name: SPRING_ACTIVEMQ_BROKER_URL
+    value: "tcp://fleetman-queue.{{ .Release.Namespace }}.svc.cluster.local:61616"
+# Pas de bloc service : personne ne joint le simulateur
