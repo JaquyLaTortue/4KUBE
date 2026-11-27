@@ -281,15 +281,4 @@ Les adresses codées en dur dans le profil `production-microservice` sont surcha
 - [ ] L'application accessible via la Gateway
 - [ ] L'application toujours fonctionnelle après l'arrêt d'un worker
 
----
-
-## 10. Équipe
-
-| Membre | Contribution |
-|---|---|
-| _Prénom Nom_ | _à compléter_ |
-| _Prénom Nom_ | _à compléter_ |
-| _Prénom Nom_ | _à compléter_ |
-| _Prénom Nom_ | _à compléter_ |
-
 Convention de commits : [Conventional Commits](https://www.conventionalcommits.org/) (`feat`, `fix`, `docs`, `refactor`, `chore`…).
