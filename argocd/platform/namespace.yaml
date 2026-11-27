@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: fleetman
+  labels:
+    app.kubernetes.io/part-of: fleetman
+    pod-security.kubernetes.io/warn: restricted
