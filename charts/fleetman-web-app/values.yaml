@@ -6,3 +6,11 @@ service:
   ports:
     - name: http
       port: 80
+volumes:
+  - name: nginx-conf
+    configMap:
+      name: fleetman-web-app-nginx
+volumeMounts:
+  - name: nginx-conf
+    mountPath: /etc/nginx/nginx.conf
+    subPath: nginx.conf

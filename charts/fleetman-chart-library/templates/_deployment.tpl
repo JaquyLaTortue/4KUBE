@@ -27,8 +27,17 @@ spec:
               containerPort: {{ .targetPort | default .port }}
             {{- end }}
           {{- end }}
+          
           {{- with .Values.env }}
           env:
             {{- tpl (toYaml .) $ | nindent 12 }}
           {{- end }}
+                    {{- with .Values.volumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with .Values.volumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
 {{- end -}}
