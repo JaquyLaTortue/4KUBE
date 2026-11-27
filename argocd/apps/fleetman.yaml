@@ -1,0 +1,41 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: fleetman
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - list:
+        elements:
+          - name: fleetman-queue
+          - name: fleetman-mongodb
+          - name: fleetman-position-simulator
+          - name: fleetman-position-tracker
+          - name: fleetman-api-gateway
+          - name: fleetman-web-app
+  template:
+    metadata:
+      name: "{{ .name }}"
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io/foreground
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/JaquyLaTortue/4KUBE.git
+        targetRevision: main
+        path: "charts/{{ .name }}"
+        helm:
+          releaseName: "{{ .name }}"
+          valueFiles:
+            - values.yaml
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: fleetman
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
