@@ -1,0 +1,19 @@
+# Dépendances Helm téléchargées par "helm dependency update"
+# (Argo CD les reconstruit lui-même à chaque synchronisation)
+charts/*/charts/
+*.tgz
+
+# Secrets en clair : ne jamais les committer
+# (seule la version chiffrée de la Q11 ira dans le dépôt)
+*.secret.yaml
+*-unsealed.yaml
+*.key
+*.pem
+.env
+
+# Éditeurs et systèmes
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
