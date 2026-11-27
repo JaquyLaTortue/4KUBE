@@ -1,24 +1,20 @@
 {{- define "fleetman-chart-library.service.tpl" -}}
 apiVersion: v1
 kind: Service
-
 metadata:
-  name: {}
-  namespace: fleetman
-  labels: 
-    app.kubernetes.io/name: {} 
-    # app.kubernetes.io/part-of: fleetman
-
-spec: 
-  type: ClusterIp
+  name: {{ .Chart.Name }}
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/part-of: fleetman
+spec:
+  type: ClusterIP
   selector:
-    app.kubernetes.io/name: {} 
-  port:
-    - name: {}
-      port: {}
-      targetPort: {}
+    app.kubernetes.io/name: {{ .Chart.Name }}
+  ports:
+    {{- range .Values.service.ports }}
+    - name: {{ .name }}
+      port: {{ .port }}
+      targetPort: {{ .targetPort | default .port }}
       protocol: TCP
-{{- end -}}
-{{- define "fleetman-chart-library.configmap" -}}
-{{- include "fleetman-chart-library.util.merge" (append . "fleetman-chart-library.configmap.tpl") -}}
+    {{- end }}
 {{- end -}}
