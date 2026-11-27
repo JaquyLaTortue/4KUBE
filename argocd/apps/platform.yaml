@@ -10,7 +10,7 @@ spec:
   source:
     repoURL: https://github.com/JaquyLaTortue/4KUBE.git
     targetRevision: main
-    path: platform
+    path: argocd/platform
   destination:
     server: https://kubernetes.default.svc
   syncPolicy:
