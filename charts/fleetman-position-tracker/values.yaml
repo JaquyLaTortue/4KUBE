@@ -9,6 +9,18 @@ env:
     value: "tcp://fleetman-queue.{{ .Release.Namespace }}.svc.cluster.local:61616"
   - name: SPRING_DATA_MONGODB_HOST
     value: "fleetman-mongodb.{{ .Release.Namespace }}.svc.cluster.local"
+  - name: SPRING_DATA_MONGODB_USERNAME
+    valueFrom:
+      secretKeyRef:
+        name: fleetman-mongodb-credentials
+        key: username
+  - name: SPRING_DATA_MONGODB_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: fleetman-mongodb-credentials
+        key: password
+  - name: SPRING_DATA_MONGODB_AUTHENTIFICATIONDATABASE
+    value: admin
 service:
   ports:
     - name: http
