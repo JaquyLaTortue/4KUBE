@@ -160,7 +160,22 @@ L'Application racine `fleetman-root` lit `argocd/apps/` et crée :
 
 Toutes les Applications sont en synchronisation automatique avec `prune` (ce qui est supprimé du dépôt est supprimé du cluster) et `selfHeal` (toute modification manuelle du cluster est annulée).
 
-### 4.5 Accéder à l'interface d'Argo CD
+### 4.5 Créer le Secret MongoDB
+
+Cette commande crée le secret avec un username = fleetman, 
+et un password choisi par un input en la stockant temporairement dans une variable, pour éviter de laisser trainer le mot de passe dans l'historique de la console
+
+```bash
+read -r -s -p "Mot de passe MongoDB : " MONGO_PWD; echo
+kubectl create secret generic fleetman-mongodb-credentials -n fleetman \
+  --from-literal=username=fleetman --from-literal=password="$MONGO_PWD"
+unset MONGO_PWD
+```
+
+Le secret doit être créé après `kubectl apply -f argocd/root-app.yaml` (partie 4.4) car le namespace `fleetman` est créé automatiquement par argocd après cette commande.
+C'est une étape manuelle assumée, pour simplifier la gestion du secret, et pour qu'aucun secret même chiffré n'apparaisse dans git.
+
+### 4.6 Accéder à l'interface d'Argo CD
 
 ```bash
 # Mot de passe de l'utilisateur admin
@@ -171,7 +186,7 @@ kubectl port-forward -n argocd svc/argocd-server 8081:443
 
 Ouvrir https://localhost:8081 (utilisateur `admin`).
 
-### 4.6 Accéder à l'application
+### 4.7 Accéder à l'application
 
 > _À remplacer par l'accès via la Gateway API une fois celle-ci en place (Q8)._
 
@@ -243,11 +258,11 @@ helm template test . -n fleetman
 | Cluster | kind, 1 control-plane + 2 workers | _à compléter_ |
 | Namespace | `fleetman` | Le profil `production-microservice` visait `default` : les adresses sont surchargées par variables d'environnement (voir ci-dessous) |
 | Images | tags `1.1.0` (x86-64) | Tags figés ; `1.0.1` (`1.0.0` pour la web-app) sur ARM64 |
-| MongoDB | `mongo:8.0.15` | `mongo:3.6.23` n'est plus maintenue ; _version exacte à confirmer_ |
+| MongoDB | `mongo:8.0.15` + PVC 1Gi (`ReadWriteOnce`) | `mongo:3.6.23` n'est plus maintenue ; _version exacte à confirmer_ |
 | GitOps | App of apps + ApplicationSet | Une seule commande pour tout déployer ; un composant ajouté = une ligne dans l'ApplicationSet |
 | Argo CD | Chart officiel `argo/argo-cd` 10.20.0, géré par lui-même | Version figée ; mise à jour d'Argo CD par commit |
 | Gateway API | _à compléter (Q8)_ | |
-| Secrets | _à compléter (Q11)_ | |
+| Secrets | Secret créé à la main avec `kubectl`, jamais stocké dans Git, référencé par `secretKeyRef` | |
 
 ### Adaptation des adresses au namespace
 
