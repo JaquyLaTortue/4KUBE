@@ -166,10 +166,9 @@ Cette commande crée le secret avec un username = fleetman,
 et un password choisi par un input en la stockant temporairement dans une variable, pour éviter de laisser trainer le mot de passe dans l'historique de la console
 
 ```bash
-read -r -s -p "Mot de passe MongoDB : " MONGO_PWD; echo
 kubectl create secret generic fleetman-mongodb-credentials -n fleetman \
-  --from-literal=username=fleetman --from-literal=password="$MONGO_PWD"
-unset MONGO_PWD
+  --from-literal=username=<UTILISATEUR_MONGODB> \
+  --from-literal=password=<MOT_DE_PASSE_MONGODB>
 ```
 
 Le secret doit être créé après `kubectl apply -f argocd/root-app.yaml` (partie 4.4) car le namespace `fleetman` est créé automatiquement par argocd après cette commande.
