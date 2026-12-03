@@ -8,6 +8,10 @@ metadata:
     app.kubernetes.io/part-of: fleetman
 spec:
   replicas: {{ .Values.replicaCount }}
+  {{- with .Values.strategy }}
+  strategy:
+    {{- toYaml . | nindent 4 }}
+  {{- end}}
   selector:
     matchLabels:
       app.kubernetes.io/name: {{ .Chart.Name }}

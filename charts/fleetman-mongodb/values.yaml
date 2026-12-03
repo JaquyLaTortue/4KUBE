@@ -1,7 +1,32 @@
 replicaCount: 1
 image:
   repository: mongo
-  tag: "8.0.15"   # vérifier le dernier patch 8.0.x sur Docker Hub
+  tag: "8.0.15"
+strategy:
+  type: Recreate
+env:
+  - name: MONGO_INITDB_ROOT_USERNAME
+    valueFrom:
+      secretKeyRef:
+        name: fleetman-mongodb-credentials
+        key: username
+  - name: MONGO_INITDB_ROOT_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: fleetman-mongodb-credentials
+        key: password
+persistence:
+  size: 1Gi
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ""
+volumes:
+  - name: data
+    persistentVolumeClaim:
+      claimName: fleetman-mongodb-data
+volumeMounts:
+  - name: data
+    mountPath: /data/db
 service:
   ports:
     - name: mongodb
