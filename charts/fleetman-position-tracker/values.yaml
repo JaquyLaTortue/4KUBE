@@ -19,7 +19,7 @@ env:
       secretKeyRef:
         name: fleetman-mongodb-credentials
         key: password
-  - name: SPRING_DATA_MONGODB_AUTHENTIFICATIONDATABASE
+  - name: SPRING_DATA_MONGODB_AUTHENTICATIONDATABASE
     value: admin
 service:
   ports:
