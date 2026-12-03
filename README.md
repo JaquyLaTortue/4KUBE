@@ -162,15 +162,11 @@ Toutes les Applications sont en synchronisation automatique avec `prune` (ce qui
 
 ### 4.5 Créer le Secret MongoDB
 
-Cette commande crée le secret avec un username = fleetman, 
-et un password choisi par un input en la stockant temporairement dans une variable, pour éviter de laisser trainer le mot de passe dans l'historique de la console
-
 ```bash
 kubectl create secret generic fleetman-mongodb-credentials -n fleetman \
   --from-literal=username=<UTILISATEUR_MONGODB> \
   --from-literal=password=<MOT_DE_PASSE_MONGODB>
 ```
-
 Le secret doit être créé après `kubectl apply -f argocd/root-app.yaml` (partie 4.4) car le namespace `fleetman` est créé automatiquement par argocd après cette commande.
 C'est une étape manuelle assumée, pour simplifier la gestion du secret, et pour qu'aucun secret même chiffré n'apparaisse dans git.
 
