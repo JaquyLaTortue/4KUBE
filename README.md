@@ -50,7 +50,12 @@ Tous les composants tournent dans le namespace `fleetman`. Les Services sont en 
 │   ├── apps/
 │   │   ├── argocd-self-managed.yaml  # Argo CD se gère lui-même (chart officiel, version figée)
 │   │   ├── platform.yaml             # Déploie argocd/platform/
-│   │   └── fleetman.yaml             # ApplicationSet : une Application par composant
+│   │   ├── fleetman.yaml             # ApplicationSet : une Application par composant
+│   │   ├── gateway-api-crds.yaml      
+│   │   ├── nginx-gateway-fabric.yaml  
+│   │   └── gateway.yaml  
+│   ├── gateway/
+│   │   └── gateway.yaml 
 │   └── platform/
 │       └── namespace.yaml          # Namespace fleetman
 ├── charts/
@@ -183,12 +188,10 @@ Ouvrir https://localhost:8081 (utilisateur `admin`).
 
 ### 4.7 Accéder à l'application
 
-> _À remplacer par l'accès via la Gateway API une fois celle-ci en place (Q8)._
-
-En attendant :
+L'application est exposée uniquement par la Gateway API :
 
 ```bash
-kubectl port-forward -n fleetman svc/fleetman-web-app 8080:80
+kubectl port-forward -n nginx-gateway svc/fleetman-gateway-nginx 8080:80
 ```
 
 Ouvrir http://localhost:8080. Les véhicules apparaissent sur la carte après une à deux minutes.

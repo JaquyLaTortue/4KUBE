@@ -9,11 +9,11 @@ spec:
   project: default
   source:
     repoURL: https://github.com/nginx/nginx-gateway-fabric.git
-    targetRevision: v2.6.7          # version figée, alignée sur celle du chart (étape 2)
+    targetRevision: v2.6.7
     path: config/crd/gateway-api/standard
   destination:
     server: https://kubernetes.default.svc
   syncPolicy:
     automated: { prune: true, selfHeal: true }
     syncOptions:
-      - ServerSideApply=true         # CRD trop volumineuses pour l'apply client-side
+      - ServerSideApply=true
