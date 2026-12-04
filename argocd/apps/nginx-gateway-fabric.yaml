@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: nginx-gateway-fabric
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  project: default
+  source:
+    repoURL: ghcr.io/nginx/charts     # chart OCI : pas de préfixe oci://
+    chart: nginx-gateway-fabric
+    targetRevision: 2.6.7
+    helm:
+      releaseName: ngf
+      valuesObject:
+        nginx:
+          service:
+            type: NodePort            # voir « Pourquoi NodePort »
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: nginx-gateway
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
