@@ -1,0 +1,3 @@
+{{- if and .Values.pdb .Values.pdb.enabled }}
+{{ include "fleetman-chart-library.pdb.tpl" . }}
+{{- end }}

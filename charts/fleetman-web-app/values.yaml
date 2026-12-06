@@ -1,4 +1,9 @@
-replicaCount: 1
+replicaCount: 2
+topologySpread:
+  enabled: true
+pdb:
+  enabled: true
+  minAvailable: 1
 image:
   repository: supinfo4kube/web-app
   tag: "1.1.0"   # 1.0.0 en ARM64, sans -dockercompose
