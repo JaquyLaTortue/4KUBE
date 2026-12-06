@@ -1,0 +1,5 @@
+apiVersion: v2
+name: fleetman-network-policies
+description: NetworkPolicies du namespace fleetman
+type: application
+version: 0.1.0

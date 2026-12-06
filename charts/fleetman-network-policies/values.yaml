@@ -1,0 +1,14 @@
+dns:
+  namespace: kube-system
+  podLabel: { k8s-app: kube-dns }
+
+flows:
+  - { name: simulator-to-queue,     from: fleetman-position-simulator, to: fleetman-queue,            port: 61616 }
+  - { name: tracker-to-queue,       from: fleetman-position-tracker,   to: fleetman-queue,            port: 61616 }
+  - { name: tracker-to-mongodb,     from: fleetman-position-tracker,   to: fleetman-mongodb,          port: 27017 }
+  - { name: api-gateway-to-tracker, from: fleetman-api-gateway,        to: fleetman-position-tracker, port: 8080 }
+  - { name: web-app-to-api-gateway, from: fleetman-web-app,            to: fleetman-api-gateway,      port: 8080 }
+
+# Trafic entrant depuis un autre namespace (la Gateway)
+externalIngress:
+  - { name: gateway-to-web-app, to: fleetman-web-app, port: 80, namespace: nginx-gateway }
