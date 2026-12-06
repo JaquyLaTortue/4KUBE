@@ -15,6 +15,7 @@ spec:
           - name: fleetman-position-tracker
           - name: fleetman-api-gateway
           - name: fleetman-web-app
+          - name: fleetman-network-policies
   template:
     metadata:
       name: "{{ .name }}"
