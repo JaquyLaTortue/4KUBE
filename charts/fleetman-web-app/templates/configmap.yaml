@@ -7,6 +7,7 @@ metadata:
     app.kubernetes.io/part-of: fleetman
 data:
   nginx.conf: |
+    pid /tmp/nginx.pid;
     events {
       worker_connections 4096;
     }
@@ -17,7 +18,7 @@ data:
       }
       include /etc/nginx/mime.types;
       server {
-        listen 80;
+        listen 8080;
         location /api/ {
           proxy_set_header Host $host;
           proxy_set_header X-Real-IP $remote_addr;

@@ -11,6 +11,7 @@ service:
   ports:
     - name: http
       port: 80
+      targetPort: 8080
 volumes:
   - name: nginx-conf
     configMap:

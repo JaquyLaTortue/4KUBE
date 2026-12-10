@@ -30,3 +30,11 @@ service:
   ports:
     - name: http
       port: 8080
+
+# Rootfs en lecture seule : Spring Boot / Tomcat écrivent leurs fichiers temporaires dans /tmp
+volumes:
+  - name: tmp
+    emptyDir: {}
+volumeMounts:
+  - name: tmp
+    mountPath: /tmp

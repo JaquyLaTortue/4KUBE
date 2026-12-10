@@ -11,4 +11,4 @@ flows:
 
 # Trafic entrant depuis un autre namespace (la Gateway)
 externalIngress:
-  - { name: gateway-to-web-app, to: fleetman-web-app, port: 80, namespace: nginx-gateway }
+  - { name: gateway-to-web-app, to: fleetman-web-app, port: 8080, namespace: nginx-gateway }

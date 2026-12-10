@@ -6,3 +6,18 @@ service:
   ports:
     - name: openwire
       port: 61616
+
+  volumes:
+  - name: activemq-data
+    emptyDir: {}
+  - name: activemq-tmp
+    emptyDir: {}
+  - name: tmp
+    emptyDir: {}
+volumeMounts:
+  - name: activemq-data
+    mountPath: /apache-activemq-5.17.3/data
+  - name: activemq-tmp
+    mountPath: /apache-activemq-5.17.3/tmp
+  - name: tmp
+    mountPath: /tmp

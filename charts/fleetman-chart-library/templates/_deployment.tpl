@@ -21,6 +21,11 @@ spec:
         app.kubernetes.io/name: {{ .Chart.Name }}
         app.kubernetes.io/part-of: fleetman
     spec:
+      securityContext:                                  
+        runAsNonRoot: true                              
+        runAsUser: {{ .Values.runAsUser | default 1000 }}
+        seccompProfile:                                 
+          type: RuntimeDefault
       {{- with .Values.topologySpread }}
       {{- if .enabled }}
       topologySpreadConstraints:
@@ -36,6 +41,12 @@ spec:
       containers:
         - name: {{ .Chart.Name }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          securityContext:                              
+            allowPrivilegeEscalation: false             
+            readOnlyRootFilesystem: true                
+            capabilities:                               
+              drop:                                     
+                - ALL                                   
           {{- if .Values.service }}
           ports:
             {{- range .Values.service.ports }}

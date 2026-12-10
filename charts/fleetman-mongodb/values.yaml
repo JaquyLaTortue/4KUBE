@@ -20,13 +20,22 @@ persistence:
   accessModes:
     - ReadWriteOnce
   storageClassName: ""
+runAsUser: 999
 volumes:
   - name: data
     persistentVolumeClaim:
       claimName: fleetman-mongodb-data
+  - name: configdb
+    emptyDir: {}
+  - name: tmp
+    emptyDir: {}
 volumeMounts:
   - name: data
     mountPath: /data/db
+  - name: configdb
+    mountPath: /data/configdb
+  - name: tmp
+    mountPath: /tmp
 service:
   ports:
     - name: mongodb
