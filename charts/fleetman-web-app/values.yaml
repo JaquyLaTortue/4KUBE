@@ -12,14 +12,24 @@ service:
     - name: http
       port: 80
       targetPort: 8080
+runAsUser: 101   # utilisateur "nginx" de l'image nginx:alpine
+
 volumes:
   - name: nginx-conf
     configMap:
       name: fleetman-web-app-nginx
+  - name: nginx-cache
+    emptyDir: {}
+  - name: tmp
+    emptyDir: {}
 volumeMounts:
   - name: nginx-conf
     mountPath: /etc/nginx/nginx.conf
     subPath: nginx.conf
+  - name: nginx-cache
+    mountPath: /var/cache/nginx
+  - name: tmp
+    mountPath: /tmp
 gateway:
   name: fleetman-gateway
   namespace: nginx-gateway
