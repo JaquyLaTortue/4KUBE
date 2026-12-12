@@ -291,6 +291,13 @@ Les adresses codées en dur dans le profil `production-microservice` sont surcha
 
 > _À compléter : captures et sorties de commandes dans `docs/preuves/`._
 
+- Q4: LEs données sont persistantes à l'aide d'un PV
+    → Le PV existe et est configuré en RWO, avec 1Gi d'espace, et un PVC y est lié (voir preuve "Q4 - Existence et configuration PV et PVC")
+    → La base de donnée est bien protégée par des identifiants stockés dans un secret créé manuellement à l'étape 4.5 (Voir preuve "Q4 - Accès protégé par identifiants")
+    → La base de données est persistante: Voir preuve "Q4 - Persistance données PV". Cette image montre l'écriture d'une donnée dans la base de données, puis le redémarrage de l'Application fleetman-mongodb, puis la lecture de la donnée écrite avant le redémarrage.
+    → Les Application `fleetman-mongodb` et `fleetman-position-tracker` accèdent à la base de données avec leurs identifiants, sans erreur d'authentification (Voir preuve "Q4 - Aucune erreur d'authentification")
+
+
 - Q11: Le secret de mongodb n'apparaît pas dans git
     → Voir l'image de preuve "Q11 - Secret hors git". Cette image montre que les deux applications qui utilisent les identifiants de mongodb restent en erreur tant que le secret n'est pas créé à la main (étape 4.5 de ce README)
 
@@ -301,6 +308,7 @@ _A faire_
 - Une modification manuelle annulée par Argo CD (self-heal)
 - L'application accessible via la Gateway
 - L'application toujours fonctionnelle après l'arrêt d'un worker
+_et d'autres (à voir)_
 
 
 
