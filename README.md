@@ -111,7 +111,7 @@ Il faut aussi un **token GitHub en lecture seule** sur ce dépôt (privé) : Git
 
 ---
 
-## 4. Installation : du cluster vide à l'application déployée
+## 4. Installation
 
 Toutes les commandes se lancent depuis la racine du dépôt cloné.
 
@@ -165,6 +165,8 @@ L'Application racine `fleetman-root` lit `argocd/apps/` et crée :
 
 Toutes les Applications sont en synchronisation automatique avec `prune` (ce qui est supprimé du dépôt est supprimé du cluster) et `selfHeal` (toute modification manuelle du cluster est annulée).
 
+note: Les Applications `fleetman-mongodb` et `fleetman-position-tracker` restent en "progressing" tant que l'étape 4.5 n'a pas encore été réalisée, car les deux applications référencent un secret qui n'existe pas encore à ce stade.
+
 ### 4.5 Créer le Secret MongoDB
 
 ```bash
@@ -174,6 +176,8 @@ kubectl create secret generic fleetman-mongodb-credentials -n fleetman \
 ```
 Le secret doit être créé après `kubectl apply -f argocd/root-app.yaml` (partie 4.4) car le namespace `fleetman` est créé automatiquement par argocd après cette commande.
 C'est une étape manuelle assumée, pour simplifier la gestion du secret, et pour qu'aucun secret même chiffré n'apparaisse dans git.
+
+Les Applications `fleetman-mongodb` et `fleetman-position-tracker` doivent maintenant être passées en "Healthy" et "Synced".
 
 ### 4.6 Accéder à l'interface d'Argo CD
 
@@ -256,7 +260,7 @@ helm template test . -n fleetman
 | Cluster | kind, 1 control-plane + 2 workers | _à compléter_ |
 | Namespace | `fleetman` | Le profil `production-microservice` visait `default` : les adresses sont surchargées par variables d'environnement (voir ci-dessous) |
 | Images | tags `1.1.0` (x86-64) | Tags figés ; `1.0.1` (`1.0.0` pour la web-app) sur ARM64 |
-| MongoDB | `mongo:8.0.15` + PVC 1Gi (`ReadWriteOnce`) | `mongo:3.6.23` n'est plus maintenue ; _version exacte à confirmer_ |
+| MongoDB | `mongo:8.0.15` + PVC 1Gi (`ReadWriteOnce`) | `mongo:3.6.23` n'est plus maintenue |
 | GitOps | App of apps + ApplicationSet | Une seule commande pour tout déployer ; un composant ajouté = une ligne dans l'ApplicationSet |
 | Argo CD | Chart officiel `argo/argo-cd` 10.20.0, géré par lui-même | Version figée ; mise à jour d'Argo CD par commit |
 | Gateway API | _à compléter (Q8)_ | |
@@ -287,11 +291,17 @@ Les adresses codées en dur dans le profil `production-microservice` sont surcha
 
 > _À compléter : captures et sorties de commandes dans `docs/preuves/`._
 
-- [ ] `kubectl get nodes` et `kubectl get pods -n fleetman -o wide`
-- [ ] Interface Argo CD : toutes les Applications Synced / Healthy
-- [ ] Un commit qui déclenche un déploiement
-- [ ] Une modification manuelle annulée par Argo CD (self-heal)
-- [ ] L'application accessible via la Gateway
-- [ ] L'application toujours fonctionnelle après l'arrêt d'un worker
+- Q11: Le secret de mongodb n'apparaît pas dans git
+    → Voir l'image de preuve "Q11 - Secret hors git". Cette image montre que les deux applications qui utilisent les identifiants de mongodb restent en erreur tant que le secret n'est pas créé à la main (étape 4.5 de ce README)
 
-Convention de commits : [Conventional Commits](https://www.conventionalcommits.org/) (`feat`, `fix`, `docs`, `refactor`, `chore`…).
+_A faire_
+- `kubectl get nodes` et `kubectl get pods -n fleetman -o wide`
+- Interface Argo CD : toutes les Applications Synced / Healthy
+- Un commit qui déclenche un déploiement
+- Une modification manuelle annulée par Argo CD (self-heal)
+- L'application accessible via la Gateway
+- L'application toujours fonctionnelle après l'arrêt d'un worker
+
+
+
+
