@@ -27,16 +27,17 @@ Déploiement de l'application distribuée **Fleetman** (suivi en temps réel d'u
 | `fleetman-mongodb` | `mongo` | 27017 | Base de données du tracker |
 | `fleetman-api-gateway` | `supinfo4kube/api-gateway` | 8080 | Point d'entrée de l'API pour le front |
 | `fleetman-web-app` | `supinfo4kube/web-app` | 80 | Front Angular servi par nginx, qui proxifie `/api/` vers l'api-gateway |
+| `fleetman-gateway` |  `nginx-gateway-fabric` 2.6.7 | 80 | Seul point d'entrée depuis l'extérieur : une `Gateway` et une `HTTPRoute` vers `fleetman-web-app` |
 
 Flux :
 
 ```
 position-simulator ──► queue ──► position-tracker ──► mongodb
                                        ▲
-navigateur ──► web-app (nginx) ──► api-gateway
+navigateur ──► Gateway (NGF) ──► web-app (nginx) ──► api-gateway
 ```
 
-Tous les composants tournent dans le namespace `fleetman`. Les Services sont en `ClusterIP` : aucun composant n'est exposé directement hors du cluster.
+Les composants de l'application tournent dans le namespace `fleetman`, la Gateway dans le namespace `nginx-gateway`. Les Services de l'application sont en `ClusterIP` : seul le Service de la Gateway est exposé hors du cluster.
 
 ---
 
@@ -162,8 +163,12 @@ L'Application racine `fleetman-root` lit `argocd/apps/` et crée :
 - `argocd` : Argo CD géré par lui-même ;
 - `fleetman-platform` : le namespace `fleetman` ;
 - l'ApplicationSet `fleetman`, qui génère une Application par composant (`fleetman-queue`, `fleetman-mongodb`, `fleetman-position-simulator`, `fleetman-position-tracker`, `fleetman-api-gateway`, `fleetman-web-app`).
+- `gateway-api-crds` : les CRD de la Gateway API ;
+- `nginx-gateway-fabric` : le contrôleur NGINX Gateway Fabric (namespace `nginx-gateway`) ;
+- `fleetman-gateway` : la ressource `Gateway`.
 
 Toutes les Applications sont en synchronisation automatique avec `prune` (ce qui est supprimé du dépôt est supprimé du cluster) et `selfHeal` (toute modification manuelle du cluster est annulée).
+Les *sync waves* garantissent l'ordre : CRD (`-3`), contrôleur (`-2`), Gateway (`-1`), puis les composants de l'application (`0`). Sans cela, l'`HTTPRoute` serait appliquée avant que son type n'existe.
 
 note: Les Applications `fleetman-mongodb` et `fleetman-position-tracker` restent en "progressing" tant que l'étape 4.5 n'a pas encore été réalisée, car les deux applications référencent un secret qui n'existe pas encore à ce stade.
 
@@ -263,7 +268,7 @@ helm template test . -n fleetman
 | MongoDB | `mongo:8.0.15` + PVC 1Gi (`ReadWriteOnce`) | `mongo:3.6.23` n'est plus maintenue |
 | GitOps | App of apps + ApplicationSet | Une seule commande pour tout déployer ; un composant ajouté = une ligne dans l'ApplicationSet |
 | Argo CD | Chart officiel `argo/argo-cd` 10.20.0, géré par lui-même | Version figée ; mise à jour d'Argo CD par commit |
-| Gateway API | _à compléter (Q8)_ | |
+| Gateway API | NGINX Gateway Fabric 2.6.7  ; `Gateway` dans `nginx-gateway`, `HTTPRoute` dans le chart de la web-app | Implémentation nginx conforme à la Gateway API, installable par Helm donc par Argo CD (voir ci-dessous) |
 | Secrets | Secret créé à la main avec `kubectl`, jamais stocké dans Git, référencé par `secretKeyRef` | |
 
 ### Adaptation des adresses au namespace
