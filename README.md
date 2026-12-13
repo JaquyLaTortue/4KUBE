@@ -12,22 +12,25 @@ Déploiement de l'application distribuée **Fleetman** (suivi en temps réel d'u
 6. [Modifier l'application](#6-modifier-lapplication)
 7. [Choix techniques](#7-choix-techniques)
 8. [Résistance à la perte d'un nœud](#8-résistance-à-la-perte-dun-nœud)
-9. [Preuves de fonctionnement](#9-preuves-de-fonctionnement)
-10. [Équipe](#10-équipe)
+9. [Isolation réseau](#9-isolation-réseau)
+10. [Preuves de fonctionnement](#10-preuves-de-fonctionnement)
+11. [Équipe](#11-équipe)
 
 ---
 
 ## 1. Architecture
 
-| Composant | Image | Port | Rôle |
-|---|---|---|---|
-| `fleetman-queue` | `supinfo4kube/queue` | 61616 | File de messages ActiveMQ |
-| `fleetman-position-simulator` | `supinfo4kube/position-simulator` | — | Génère les positions des véhicules et les envoie dans la queue |
-| `fleetman-position-tracker` | `supinfo4kube/position-tracker` | 8080 | Lit la queue, stocke les positions dans MongoDB, expose une API REST |
-| `fleetman-mongodb` | `mongo` | 27017 | Base de données du tracker |
-| `fleetman-api-gateway` | `supinfo4kube/api-gateway` | 8080 | Point d'entrée de l'API pour le front |
-| `fleetman-web-app` | `supinfo4kube/web-app` | 80 | Front Angular servi par nginx, qui proxifie `/api/` vers l'api-gateway |
-| `fleetman-gateway` |  `nginx-gateway-fabric` 2.6.7 | 80 | Seul point d'entrée depuis l'extérieur : une `Gateway` et une `HTTPRoute` vers `fleetman-web-app` |
+
+| Composant                     | Image                             | Port  | Rôle                                                                                              |
+| ----------------------------- | --------------------------------- | ----- | ------------------------------------------------------------------------------------------------- |
+| `fleetman-queue`              | `supinfo4kube/queue`              | 61616 | File de messages ActiveMQ                                                                         |
+| `fleetman-position-simulator` | `supinfo4kube/position-simulator` | —     | Génère les positions des véhicules et les envoie dans la queue                                    |
+| `fleetman-position-tracker`   | `supinfo4kube/position-tracker`   | 8080  | Lit la queue, stocke les positions dans MongoDB, expose une API REST                              |
+| `fleetman-mongodb`            | `mongo`                           | 27017 | Base de données du tracker                                                                        |
+| `fleetman-api-gateway`        | `supinfo4kube/api-gateway`        | 8080  | Point d'entrée de l'API pour le front                                                             |
+| `fleetman-web-app`            | `supinfo4kube/web-app`            | 80    | Front Angular servi par nginx, qui proxifie `/api/` vers l'api-gateway                            |
+| `fleetman-gateway`            | `nginx-gateway-fabric` 2.6.7      | 80    | Seul point d'entrée depuis l'extérieur : une `Gateway` et une `HTTPRoute` vers `fleetman-web-app` |
+
 
 Flux :
 
@@ -37,7 +40,8 @@ position-simulator ──► queue ──► position-tracker ──► mongodb
 navigateur ──► Gateway (NGF) ──► web-app (nginx) ──► api-gateway
 ```
 
-Les composants de l'application tournent dans le namespace `fleetman`, la Gateway dans le namespace `nginx-gateway`. Les Services de l'application sont en `ClusterIP` : seul le Service de la Gateway est exposé hors du cluster.
+Les composants  
+de l'application tournent dans le namespace `fleetman`, la Gateway dans le namespace `nginx-gateway`. Les Services de l'application sont en `ClusterIP` : seul le Service de la Gateway est exposé hors du cluster.
 
 ---
 
@@ -52,7 +56,7 @@ Les composants de l'application tournent dans le namespace `fleetman`, la Gatewa
 │   │   ├── argocd-self-managed.yaml  # Argo CD se gère lui-même (chart officiel, version figée)
 │   │   ├── platform.yaml             # Déploie argocd/platform/
 │   │   ├── fleetman.yaml             # ApplicationSet : une Application par composant
-│   │   ├── gateway-api-crds.yaml      
+│   │   ├── gateway-api-crds.yaml     
 │   │   ├── nginx-gateway-fabric.yaml  
 │   │   └── gateway.yaml  
 │   ├── gateway/
@@ -66,9 +70,11 @@ Les composants de l'application tournent dans le namespace `fleetman`, la Gatewa
 │   ├── fleetman-position-tracker/
 │   ├── fleetman-mongodb/
 │   ├── fleetman-api-gateway/
-│   └── fleetman-web-app/
+│   ├── fleetman-web-app/
+│   └── fleetman-network-policies/  # NetworkPolicies : refus par défaut + flux autorisés (Q7)
 ├── cluster/
 │   └── kind-config.yaml            # Cluster local : 1 control-plane + 2 workers
+├── preuves/                        # Captures de fonctionnement, classées par question
 └── README.md
 ```
 
@@ -95,18 +101,21 @@ Ses templates se limitent à un appel :
 {{ include "fleetman-chart-library.deployment.tpl" . }}
 ```
 
-Tout ce qui varie d'un composant à l'autre (image, tag, réplicas, ports, variables d'environnement) se règle dans le `values.yaml` du composant. Le nom des ressources vient du nom du chart (`.Chart.Name`).
+Tout ce qui varie d'un composant à l'autre (image, tag, réplicas  
+, ports, variables d'environnement) se règle dans le `values.yaml` du composant. Le nom des ressources vient du nom du chart (`.Chart.Name`).
 
 ---
 
 ## 3. Prérequis
 
-| Outil | Version testée | Installation (Windows) |
-|---|---|---|
-| Docker Desktop | _à compléter_ | 8 Go de RAM minimum dans Settings → Resources |
-| kind | _à compléter_ | `winget install Kubernetes.kind` |
-| kubectl | _à compléter_ | `winget install Kubernetes.kubectl` |
-| Helm | _à compléter_ | `winget install Helm.Helm` |
+
+| Outil          | Version testée | Installation (Windows)                        |
+| -------------- | -------------- | --------------------------------------------- |
+| Docker Desktop | *à compléter*  | 8 Go de RAM minimum dans Settings → Resources |
+| kind           | *à compléter*  | `winget install Kubernetes.kind`              |
+| kubectl        | *à compléter*  | `winget install Kubernetes.kubectl`           |
+| Helm           | *à compléter*  | `winget install Helm.Helm`                    |
+
 
 Il faut aussi un **token GitHub en lecture seule** sur ce dépôt (privé) : GitHub → Settings → Developer settings → Fine-grained tokens → accès au dépôt `4KUBE`, permission *Contents: Read-only*.
 
@@ -155,6 +164,7 @@ kubectl label secret repo-4kube -n argocd argocd.argoproj.io/secret-type=reposit
 Une seule commande :
 
 ```bash
+
 kubectl apply -f argocd/root-app.yaml
 ```
 
@@ -162,12 +172,12 @@ L'Application racine `fleetman-root` lit `argocd/apps/` et crée :
 
 - `argocd` : Argo CD géré par lui-même ;
 - `fleetman-platform` : le namespace `fleetman` ;
-- l'ApplicationSet `fleetman`, qui génère une Application par composant (`fleetman-queue`, `fleetman-mongodb`, `fleetman-position-simulator`, `fleetman-position-tracker`, `fleetman-api-gateway`, `fleetman-web-app`).
+- l'ApplicationSet `fleetman`, qui génère une Application par composant (`fleetman-queue`, `fleetman-mongodb`, `fleetman-position-simulator`, `fleetman-position-tracker`, `fleetman-api-gateway`, `fleetman-web-app`, `fleetman-network-policies`).
 - `gateway-api-crds` : les CRD de la Gateway API ;
 - `nginx-gateway-fabric` : le contrôleur NGINX Gateway Fabric (namespace `nginx-gateway`) ;
 - `fleetman-gateway` : la ressource `Gateway`.
 
-Toutes les Applications sont en synchronisation automatique avec `prune` (ce qui est supprimé du dépôt est supprimé du cluster) et `selfHeal` (toute modification manuelle du cluster est annulée).
+Toutes les Applications sont en synchronisation automatique avec `prune` (ce qui est supprimé du dépôt est supprimé du cluster) et `selfHeal` (toute modification manuelle du cluster est annulée).  
 Les *sync waves* garantissent l'ordre : CRD (`-3`), contrôleur (`-2`), Gateway (`-1`), puis les composants de l'application (`0`). Sans cela, l'`HTTPRoute` serait appliquée avant que son type n'existe.
 
 note: Les Applications `fleetman-mongodb` et `fleetman-position-tracker` restent en "progressing" tant que l'étape 4.5 n'a pas encore été réalisée, car les deux applications référencent un secret qui n'existe pas encore à ce stade.
@@ -179,7 +189,8 @@ kubectl create secret generic fleetman-mongodb-credentials -n fleetman \
   --from-literal=username=<UTILISATEUR_MONGODB> \
   --from-literal=password=<MOT_DE_PASSE_MONGODB>
 ```
-Le secret doit être créé après `kubectl apply -f argocd/root-app.yaml` (partie 4.4) car le namespace `fleetman` est créé automatiquement par argocd après cette commande.
+
+Le secret doit être créé après `kubectl apply -f argocd/root-app.yaml` (partie 4.4) car le namespace `fleetman` est créé automatiquement par argocd après cette commande.  
 C'est une étape manuelle assumée, pour simplifier la gestion du secret, et pour qu'aucun secret même chiffré n'apparaisse dans git.
 
 Les Applications `fleetman-mongodb` et `fleetman-position-tracker` doivent maintenant être passées en "Healthy" et "Synced".
@@ -193,7 +204,7 @@ kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.pas
 kubectl port-forward -n argocd svc/argocd-server 8081:443
 ```
 
-Ouvrir https://localhost:8081 (utilisateur `admin`).
+Ouvrir [https://localhost:8081](https://localhost:8081) (utilisateur `admin`).
 
 ### 4.7 Accéder à l'application
 
@@ -203,7 +214,7 @@ L'application est exposée uniquement par la Gateway API :
 kubectl port-forward -n nginx-gateway svc/fleetman-gateway-nginx 8080:80
 ```
 
-Ouvrir http://localhost:8080. Les véhicules apparaissent sur la carte après une à deux minutes.
+Ouvrir [http://localhost:8080](http://localhost:8080). Les véhicules apparaissent sur la carte après une à deux minutes.
 
 ---
 
@@ -237,10 +248,10 @@ Exemple : passer la web-app à 2 réplicas.
 
 1. Dans `charts/fleetman-web-app/values.yaml`, remplacer `replicaCount: 1` par `replicaCount: 2`.
 2. Committer et pousser :
-   ```bash
+  ```bash
    git commit -am "feat(web-app): scale to 2 replicas"
    git push
-   ```
+  ```
 3. Argo CD détecte le changement (vérification toutes les 30 s, réglée par `timeout.reconciliation` dans `argocd/values.yaml`) et déploie le second Pod.
 
 Changer de version d'image fonctionne de la même façon : il suffit de modifier `image.tag` dans le `values.yaml` du composant.
@@ -260,27 +271,32 @@ helm template test . -n fleetman
 
 ## 7. Choix techniques
 
-| Sujet | Choix | Justification |
-|---|---|---|
-| Cluster | kind, 1 control-plane + 2 workers | _à compléter_ |
-| Namespace | `fleetman` | Le profil `production-microservice` visait `default` : les adresses sont surchargées par variables d'environnement (voir ci-dessous) |
-| Images | tags `1.1.0` (x86-64) | Tags figés ; `1.0.1` (`1.0.0` pour la web-app) sur ARM64 |
-| MongoDB | `mongo:8.0.15` + PVC 1Gi (`ReadWriteOnce`) | `mongo:3.6.23` n'est plus maintenue |
-| GitOps | App of apps + ApplicationSet | Une seule commande pour tout déployer ; un composant ajouté = une ligne dans l'ApplicationSet |
-| Argo CD | Chart officiel `argo/argo-cd` 10.20.0, géré par lui-même | Version figée ; mise à jour d'Argo CD par commit |
-| Gateway API | NGINX Gateway Fabric 2.6.7  ; `Gateway` dans `nginx-gateway`, `HTTPRoute` dans le chart de la web-app | Implémentation nginx conforme à la Gateway API, installable par Helm donc par Argo CD (voir ci-dessous) |
-| Secrets | Secret créé à la main avec `kubectl`, jamais stocké dans Git, référencé par `secretKeyRef` | |
+
+| Sujet       | Choix                                                                                                | Justification                                                                                                                        |
+| ----------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Cluster     | kind, 1 control-plane + 2 workers                                                                    | *à compléter*                                                                                                                        |
+| Namespace   | `fleetman`                                                                                           | Le profil `production-microservice` visait `default` : les adresses sont surchargées par variables d'environnement (voir ci-dessous) |
+| Images      | tags `1.1.0` (x86-64)                                                                                | Tags figés ; `1.0.1` (`1.0.0` pour la web-app) sur ARM64                                                                             |
+| MongoDB     | `mongo:8.0.15` + PVC 1Gi (`ReadWriteOnce`)                                                           | `mongo:3.6.23` n'est plus maintenue                                                                                                  |
+| GitOps      | App of apps + ApplicationSet                                                                         | Une seule commande pour tout déployer ; un composant ajouté = une ligne dans l'ApplicationSet                                        |
+| Argo CD     | Chart officiel `argo/argo-cd` 10.20.0, géré par lui-même                                             | Version figée ; mise à jour d'Argo CD par commit                                                                                     |
+| Gateway API | NGINX Gateway Fabric 2.6.7 ; `Gateway` dans `nginx-gateway`, `HTTPRoute` dans le chart de la web-app | Implémentation nginx conforme à la Gateway API, installable par Helm donc par Argo CD (voir ci-dessous)                              |
+| Réseau      | NetworkPolicies : refus par défaut puis flux explicites (chart `fleetman-network-policies`)          | Le CNI kindnet applique les policies ; chaque flux est déclaré dans `values.yaml` (voir section 9)                                   |
+| Secrets     | Secret créé à la main avec `kubectl`, jamais stocké dans Git, référencé par `secretKeyRef`           |                                                                                                                                      |
+
 
 ### Adaptation des adresses au namespace
 
 Les adresses codées en dur dans le profil `production-microservice` sont surchargées dans les `values.yaml` :
 
-| Composant | Variable | Valeur |
-|---|---|---|
-| position-simulator, position-tracker | `SPRING_ACTIVEMQ_BROKER_URL` | `tcp://fleetman-queue.<namespace>.svc.cluster.local:61616` |
-| position-tracker | `SPRING_DATA_MONGODB_HOST` | `fleetman-mongodb.<namespace>.svc.cluster.local` |
-| api-gateway | `POSITION_TRACKER_URL` | `fleetman-position-tracker.<namespace>.svc.cluster.local:8080` |
-| web-app | _ConfigMap nginx (à compléter)_ | `fleetman-api-gateway.<namespace>.svc.cluster.local:8080` |
+
+| Composant                            | Variable                        | Valeur                                                         |
+| ------------------------------------ | ------------------------------- | -------------------------------------------------------------- |
+| position-simulator, position-tracker | `SPRING_ACTIVEMQ_BROKER_URL`    | `tcp://fleetman-queue.<namespace>.svc.cluster.local:61616`     |
+| position-tracker                     | `SPRING_DATA_MONGODB_HOST`      | `fleetman-mongodb.<namespace>.svc.cluster.local`               |
+| api-gateway                          | `POSITION_TRACKER_URL`          | `fleetman-position-tracker.<namespace>.svc.cluster.local:8080` |
+| web-app                              | *ConfigMap nginx (à compléter)* | `fleetman-api-gateway.<namespace>.svc.cluster.local:8080`      |
+
 
 `<namespace>` est rempli automatiquement par Helm (`{{ .Release.Namespace }}`).
 
@@ -288,33 +304,81 @@ Les adresses codées en dur dans le profil `production-microservice` sont surcha
 
 ## 8. Résistance à la perte d'un nœud
 
-> _À compléter (Q5) : réplicas, répartition sur les nœuds, PodDisruptionBudget, comportement de MongoDB et de la queue, choix du stockage._
+Le cluster compte 2 workers : aucun composant n'est perdu avec un nœud et l'application reste disponible pendant un drain.
+
+
+| Composant                              | Réplicas | Protection                                                                                                                           |
+| -------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| web-app, api-gateway, position-tracker | 2        | `topologySpreadConstraints` sur `kubernetes.io/hostname` (1 Pod par worker) ; PodDisruptionBudget `minAvailable: 1`                  |
+| position-simulator                     | 1        | Choix délibéré : 2 simulateurs enverraient chaque position en double ; si son nœud tombe, le Deployment le recrée sur l'autre worker |
+| queue                                  | 1        | ActiveMQ, données en `emptyDir` (voir ci-dessous)                                                                                    |
+| mongodb                                | 1        | PVC `ReadWriteOnce` + `strategy: Recreate` (voir ci-dessous)                                                                         |
+
+
+Kubernetes marque le nœud `NotReady` après \~40 s puis évince ses Pods (délai par défaut : 5 min) ; les Deployments les recréent sur le worker survivant.
+
+- **Composants sans état** : disponibles en continu pendant un drain (le PDB garantit au moins 1 réplica) ; lors d'un arrêt brutal, quelques requêtes échouent le temps de la recréation, puis le service revient seul.
+- **MongoDB** : le Pod est recréé sur l'autre worker mais reste **Pending** : le PVC est en `ReadWriteOnce` et le PV provisionné par kind est attaché au nœud d'origine. Les données ne sont pas perdues, mais le tracker ne peut plus lire ni écrire tant que le nœud ne revient pas.
+- **Queue** : le Pod est recréé sur l'autre worker, mais les messages en mémoire (`emptyDir`) sont perdus. Choix assumé : les positions sont régénérées en continu par le simulateur, l'interface se resynchronise en quelques secondes (même logique que le redémarrage de queue évoqué dans les notes du sujet).
+
+Choix de stockage : PVC 1 Gi `ReadWriteOnce` + `Recreate` pour MongoDB, cohérent avec une base mono-instance (les données survivent au redémarrage du Pod et à la perte temporaire du nœud) ; une vraie HA demanderait un ReplicaSet MongoDB sur stockage répliqué, hors périmètre sur 2 workers. `emptyDir` partout ailleurs : données éphémères, aucune persistance nécessaire.
+
+**Limite connue : la Gateway est un point de défaillance unique.** Le contrôleur NGINX Gateway Fabric n'a qu'un réplica et son affinité de nœud l'ancre sur un seul worker : si ce worker tombe, la Gateway n'est pas recréée et plus aucun trafic externe n'entre dans le cluster, alors même que les Pods de `fleetman` tournent toujours. C'est la conséquence du choix technique de la section 7 (point d'entrée unique). Amélioration possible : supprimer l'affinité ou déployer plusieurs réplicas du contrôleur répartis sur les deux workers.
+
+Preuves : voir la section 10 (Q5).
 
 ---
 
-## 9. Preuves de fonctionnement
+## 9. Isolation réseau
 
-> _À compléter : captures et sorties de commandes dans `docs/preuves/`._
+Le CNI du cluster est **kindnet** (CNI par défaut des versions récentes de kind), qui applique les NetworkPolicies. L'isolation est un chart à part entière, `fleetman-network-policies`, déployé par l'ApplicationSet comme les autres composants.
 
-- Q4: LEs données sont persistantes à l'aide d'un PV
-    → Le PV existe et est configuré en RWO, avec 1Gi d'espace, et un PVC y est lié (voir preuve "Q4 - Existence et configuration PV et PVC")
-    → La base de donnée est bien protégée par des identifiants stockés dans un secret créé manuellement à l'étape 4.5 (Voir preuve "Q4 - Accès protégé par identifiants")
-    → La base de données est persistante: Voir preuve "Q4 - Persistance données PV". Cette image montre l'écriture d'une donnée dans la base de données, puis le redémarrage de l'Application fleetman-mongodb, puis la lecture de la donnée écrite avant le redémarrage.
-    → Les Application `fleetman-mongodb` et `fleetman-position-tracker` accèdent à la base de données avec leurs identifiants, sans erreur d'authentification (Voir preuve "Q4 - Aucune erreur d'authentification")
+1. **Refus par défaut** : `templates/default-deny.yaml` bloque tout trafic entrant et sortant dans le namespace `fleetman` (`podSelector: {}`, `policyTypes: [Ingress, Egress]`), y compris depuis et vers les autres namespaces.
+2. **DNS** : la policy `allow-dns` rouvre l'egress UDP/TCP 53 vers `kube-dns` (`kube-system`), sans laquelle aucune résolution `*.svc.cluster.local` ne fonctionnerait.
+3. **Flux internes** : chaque flux est déclaré dans le `values.yaml` (liste `flows`) et génère un egress sur la source et un ingress sur la destination ; ajouter un flux = une ligne dans `values.yaml`.
+4. **Flux entrant externe** : la liste `externalIngress` autorise le seul trafic entrant depuis l'extérieur du namespace : la Gateway (`nginx-gateway`) vers `fleetman-web-app:8080`.
 
 
-- Q11: Le secret de mongodb n'apparaît pas dans git
-    → Voir l'image de preuve "Q11 - Secret hors git". Cette image montre que les deux applications qui utilisent les identifiants de mongodb restent en erreur tant que le secret n'est pas créé à la main (étape 4.5 de ce README)
+| Flux                           | Port  |
+| ------------------------------ | ----- |
+| position-simulator → queue     | 61616 |
+| position-tracker → queue       | 61616 |
+| position-tracker → mongodb     | 27017 |
+| api-gateway → position-tracker | 8080  |
+| web-app → api-gateway          | 8080  |
 
-_A faire_
+
+Résultat : depuis l'extérieur, le seul chemin est Gateway → web-app ; depuis un autre namespace, aucun Pod de `fleetman` n'est joignable ; aucun Pod ne sort vers internet hormis le DNS. Les policies étant scopées à un namespace, les flux du contrôleur Gateway lui-même (`nginx-gateway`) ne sont pas régis par ces règles.
+
+Preuves : voir la section 10 (Q7).
+
+---
+
+## 10. Preuves de fonctionnement
+
+Les captures sont stockées dans le dossier `preuves/`, classées par question.
+
+- Q4 : Les données sont persistantes à l'aide d'un PV
+  - Le PV existe et est configuré en RWO, avec 1Gi d'espace, et un PVC y est lié (voir preuve "Q4 - Existence et configuration PV et PVC")
+  - La base de donnée est bien protégée par des identifiants stockés dans un secret créé manuellement à l'étape 4.5 (voir preuve "Q4 - Accès protégé par identifiants")
+  - La base de données est persistante : voir preuve "Q4 - Persistance données PV". Cette image montre l'écriture d'une donnée dans la base de données, puis le redémarrage de l'Application fleetman-mongodb, puis la lecture de la donnée écrite avant le redémarrage.
+  - Les Applications `fleetman-mongodb` et `fleetman-position-tracker` accèdent à la base de données avec leurs identifiants, sans erreur d'authentification (voir preuve "Q4 - Aucune erreur d'authentification")
+- Q5 : L'application résiste à la perte d'un nœud worker (détails en section 8)
+  - Drain d'un worker : l'application reste disponible pendant toute l'opération (preuves `Q5/D_Drain_Desktop-Worker.png` et `Q5/D_App_Available_during_Drain.png`)
+  - Arrêt brutal de worker2 : le nœud passe en `NotReady`, MongoDB est recréé sur l'autre worker mais reste Pending comme expliqué en section 8 (preuves `Q5/Stop_desktop-worker2_cmd.png`, `Q5/Stop_desktop-worker2_node_unready.png`, `Q5/Stop_desktop-worker2_pods_recreate_mongoDB_pending.png`)
+  - Les requêtes HTTP échouent pendant l'incident puis reviennent à la normale sans intervention (preuves `Q5/Stop_desktop-worker_HTTP_requests_failling.png`, `Q5/Stop_desktop-worker_HTTP_requests_fixed.png`)
+  - La Gateway est un point de défaillance unique : si le worker qui l'héberge tombe, l'application n'est plus joignable depuis l'extérieur, comme expliqué en section 8 (preuve `Q5/Gateway_Known_Limit.png`)
+- Q7 : Le namespace est isolé par NetworkPolicies (détails en section 9)
+  - kindnet applique bien les policies (preuve `Q7/4a_Cni-Kindnet.png`)
+  - Tout le trafic est interdit par défaut, seuls les flux listés en section 9 sont autorisés (preuves `Q7/Network_Policies.png`, `Q7/5_App_NetworkPolicies.png`, `Q7/4b_Test_Flux.png`)
+  - Les Pods ne sont pas joignables depuis un autre namespace (preuve `Q7/4c_Isolated_From_Namespace.png`)
+- Q11 : Le secret de mongodb n'apparaît pas dans git
+  - Voir l'image de preuve "Q11 - Secret hors git". Cette image montre que les deux applications qui utilisent les identifiants de mongodb restent en erreur tant que le secret n'est pas créé à la main (étape 4.5 de ce README)
+
+*A faire*
+
 - `kubectl get nodes` et `kubectl get pods -n fleetman -o wide`
 - Interface Argo CD : toutes les Applications Synced / Healthy
 - Un commit qui déclenche un déploiement
 - Une modification manuelle annulée par Argo CD (self-heal)
 - L'application accessible via la Gateway
-- L'application toujours fonctionnelle après l'arrêt d'un worker
-_et d'autres (à voir)_
-
-
-
-
