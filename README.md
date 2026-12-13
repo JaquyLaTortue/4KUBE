@@ -4,17 +4,17 @@ Déploiement de l'application distribuée **Fleetman** (suivi en temps réel d'u
 
 ## Sommaire
 
-1. [Architecture](#1-architecture)
-2. [Organisation du dépôt](#2-organisation-du-dépôt)
-3. [Prérequis](#3-prérequis)
-4. [Installation : du cluster vide à l'application déployée](#4-installation--du-cluster-vide-à-lapplication-déployée)
-5. [Vérifier le déploiement](#5-vérifier-le-déploiement)
-6. [Modifier l'application](#6-modifier-lapplication)
-7. [Choix techniques](#7-choix-techniques)
-8. [Résistance à la perte d'un nœud](#8-résistance-à-la-perte-dun-nœud)
-9. [Isolation réseau](#9-isolation-réseau)
-10. [Sécurité des conteneurs](#10-sécurité-des-conteneurs)
-11. [Preuves de fonctionnement](#11-preuves-de-fonctionnement)
+1. Architecture
+2. Organisation du dépôt
+3. Prérequis
+4. Installation
+5. Vérifier le déploiement
+6. Modifier l'application
+7. Choix techniques
+8. Résistance à la perte d'un nœud
+9. Isolation réseau
+10. Sécurité des conteneurs
+11. Preuves de fonctionnement
 
 ---
 
@@ -448,11 +448,3 @@ Les captures sont stockées dans le dossier `preuves/`, classées par question.
   - L'application s'affiche à travers la Gateway (preuve `Q8/Q8 - Application via la Gateway.png`)
 - Q11 : Le secret de mongodb n'apparaît pas dans git
   - Voir l'image de preuve "Q11 - Secret hors git". Cette image montre que les deux applications qui utilisent les identifiants de mongodb restent en erreur tant que le secret n'est pas créé à la main (étape 4.5 de ce README)
-
-*A faire*
-
-- `kubectl get nodes` et `kubectl get pods -n fleetman -o wide`
-- Interface Argo CD : toutes les Applications Synced / Healthy
-- Un commit qui déclenche un déploiement
-- Une modification manuelle annulée par Argo CD (self-heal)
-- L'application accessible via la Gateway
