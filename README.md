@@ -359,10 +359,10 @@ Preuves : voir la section 10 (Q7).
 Les captures sont stockées dans le dossier `preuves/`, classées par question.
 
 - Q4 : Les données sont persistantes à l'aide d'un PV
-  - Le PV existe et est configuré en RWO, avec 1Gi d'espace, et un PVC y est lié (voir preuve "Q4 - Existence et configuration PV et PVC")
-  - La base de donnée est bien protégée par des identifiants stockés dans un secret créé manuellement à l'étape 4.5 (voir preuve "Q4 - Accès protégé par identifiants")
-  - La base de données est persistante : voir preuve "Q4 - Persistance données PV". Cette image montre l'écriture d'une donnée dans la base de données, puis le redémarrage de l'Application fleetman-mongodb, puis la lecture de la donnée écrite avant le redémarrage.
-  - Les Applications `fleetman-mongodb` et `fleetman-position-tracker` accèdent à la base de données avec leurs identifiants, sans erreur d'authentification (voir preuve "Q4 - Aucune erreur d'authentification")
+  - Le PV existe et est configuré en RWO, avec 1Gi d'espace, et un PVC y est lié (voir preuve "Q4/Q4 - Existence et configuration PV et PVC")
+  - La base de donnée est bien protégée par des identifiants stockés dans un secret créé manuellement à l'étape 4.5 (voir preuve "Q4/Q4 - Accès protégé par identifiants")
+  - La base de données est persistante : voir preuve "Q4/Q4 - Persistance données PV". Cette image montre l'écriture d'une donnée dans la base de données, puis le redémarrage de l'Application fleetman-mongodb, puis la lecture de la donnée écrite avant le redémarrage.
+  - Les Applications `fleetman-mongodb` et `fleetman-position-tracker` accèdent à la base de données avec leurs identifiants, sans erreur d'authentification (voir preuve "Q4/Q4 - Aucune erreur d'authentification")
 - Q5 : L'application résiste à la perte d'un nœud worker (détails en section 8)
   - Drain d'un worker : l'application reste disponible pendant toute l'opération (preuves `Q5/D_Drain_Desktop-Worker.png` et `Q5/D_App_Available_during_Drain.png`)
   - Arrêt brutal de worker2 : le nœud passe en `NotReady`, MongoDB est recréé sur l'autre worker mais reste Pending comme expliqué en section 8 (preuves `Q5/Stop_desktop-worker2_cmd.png`, `Q5/Stop_desktop-worker2_node_unready.png`, `Q5/Stop_desktop-worker2_pods_recreate_mongoDB_pending.png`)
