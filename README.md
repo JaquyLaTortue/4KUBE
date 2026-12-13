@@ -280,7 +280,7 @@ helm template test . -n fleetman
 | MongoDB     | `mongo:8.0.15` + PVC 1Gi (`ReadWriteOnce`)                                                           | `mongo:3.6.23` n'est plus maintenue                                                                                                  |
 | GitOps      | App of apps + ApplicationSet                                                                         | Une seule commande pour tout déployer ; un composant ajouté = une ligne dans l'ApplicationSet                                        |
 | Argo CD     | Chart officiel `argo/argo-cd` 10.20.0, géré par lui-même                                             | Version figée ; mise à jour d'Argo CD par commit                                                                                     |
-| Gateway API | NGINX Gateway Fabric 2.6.7 ; `Gateway` dans `nginx-gateway`, `HTTPRoute` dans le chart de la web-app | Implémentation nginx conforme à la Gateway API, installable par Helm donc par Argo CD (voir ci-dessous)                              |
+| Gateway API | NGINX Gateway Fabric 2.6.7 ; `Gateway` dans `nginx-gateway`, `HTTPRoute` dans le chart de la web-app | Implémentation nginx conforme à la Gateway API, installable par Helm donc par Argo CD                             |
 | Réseau      | NetworkPolicies : refus par défaut puis flux explicites (chart `fleetman-network-policies`)          | Le CNI kindnet applique les policies ; chaque flux est déclaré dans `values.yaml` (voir section 9)                                   |
 | Secrets     | Secret créé à la main avec `kubectl`, jamais stocké dans Git, référencé par `secretKeyRef`           |                                                                                                                                      |
 
@@ -295,7 +295,7 @@ Les adresses codées en dur dans le profil `production-microservice` sont surcha
 | position-simulator, position-tracker | `SPRING_ACTIVEMQ_BROKER_URL`    | `tcp://fleetman-queue.<namespace>.svc.cluster.local:61616`     |
 | position-tracker                     | `SPRING_DATA_MONGODB_HOST`      | `fleetman-mongodb.<namespace>.svc.cluster.local`               |
 | api-gateway                          | `POSITION_TRACKER_URL`          | `fleetman-position-tracker.<namespace>.svc.cluster.local:8080` |
-| web-app                              | *ConfigMap nginx (à compléter)* | `fleetman-api-gateway.<namespace>.svc.cluster.local:8080`      |
+| web-app                              | 'ConfigMap nginx' | `fleetman-api-gateway.<namespace>.svc.cluster.local:8080`      |
 
 
 `<namespace>` est rempli automatiquement par Helm (`{{ .Release.Namespace }}`).
@@ -372,6 +372,10 @@ Les captures sont stockées dans le dossier `preuves/`, classées par question.
   - kindnet applique bien les policies (preuve `Q7/4a_Cni-Kindnet.png`)
   - Tout le trafic est interdit par défaut, seuls les flux listés en section 9 sont autorisés (preuves `Q7/Network_Policies.png`, `Q7/5_App_NetworkPolicies.png`, `Q7/4b_Test_Flux.png`)
   - Les Pods ne sont pas joignables depuis un autre namespace (preuve `Q7/4c_Isolated_From_Namespace.png`)
+- Q8 : La Gateway est le seul point d'entrée
+  - Les Applications `gateway-api-crds`, `nginx-gateway-fabric`, `fleetman-gateway` et `fleetman-web-app` sont `Synced` et `Healthy` (preuve `Q8/Q8 - Applications Argo CD.png`)
+  - La `Gateway` est programmée et l'`HTTPRoute` est acceptée (preuves `Q8/Q8 - Gateway.png` et `Q8/Q8 - HTTPRoute.png`)
+  - L'application s'affiche à travers la Gateway (preuve `Q8/Q8 - Application via la Gateway.png`)
 - Q11 : Le secret de mongodb n'apparaît pas dans git
   - Voir l'image de preuve "Q11 - Secret hors git". Cette image montre que les deux applications qui utilisent les identifiants de mongodb restent en erreur tant que le secret n'est pas créé à la main (étape 4.5 de ce README)
 
