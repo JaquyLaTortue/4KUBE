@@ -13,8 +13,8 @@ Déploiement de l'application distribuée **Fleetman** (suivi en temps réel d'u
 7. [Choix techniques](#7-choix-techniques)
 8. [Résistance à la perte d'un nœud](#8-résistance-à-la-perte-dun-nœud)
 9. [Isolation réseau](#9-isolation-réseau)
-10. [Preuves de fonctionnement](#10-preuves-de-fonctionnement)
-11. [Équipe](#11-équipe)
+10. [Sécurité des conteneurs](#10-sécurité-des-conteneurs)
+11. [Preuves de fonctionnement](#11-preuves-de-fonctionnement)
 
 ---
 
@@ -281,7 +281,8 @@ helm template test . -n fleetman
 | GitOps      | App of apps + ApplicationSet                                                                         | Une seule commande pour tout déployer ; un composant ajouté = une ligne dans l'ApplicationSet                                        |
 | Argo CD     | Chart officiel `argo/argo-cd` 10.20.0, géré par lui-même                                             | Version figée ; mise à jour d'Argo CD par commit                                                                                     |
 | Gateway API | NGINX Gateway Fabric 2.6.7 ; `Gateway` dans `nginx-gateway`, `HTTPRoute` dans le chart de la web-app | Implémentation nginx conforme à la Gateway API, installable par Helm donc par Argo CD                             |
-| Réseau      | NetworkPolicies : refus par défaut puis flux explicites (chart `fleetman-network-policies`)          | Le CNI kindnet applique les policies ; chaque flux est déclaré dans `values.yaml` (voir section 9)                                   |
+| Réseau      | NetworkPolicies : refus par défaut puis flux explicites (chart `fleetman-network-policies`)          | Le CNI kindnet applique les policies ; chaque flux est déclaré dans `values.yaml` (voir section 9)
+| Sécurité    | `securityContext` dans la library chart, rootfs en lecture seule + volumes `emptyDir`, PSS `restricted` en `enforce` | Moindre privilège pour toutes les images, conçues pour tourner en root ; détails en section 10 |                                   |
 | Secrets     | Secret créé à la main avec `kubectl`, jamais stocké dans Git, référencé par `secretKeyRef`           |                                                                                                                                      |
 
 
@@ -325,7 +326,7 @@ Choix de stockage : PVC 1 Gi `ReadWriteOnce` + `Recreate` pour MongoDB, cohéren
 
 **Limite connue : la Gateway est un point de défaillance unique.** Le contrôleur NGINX Gateway Fabric n'a qu'un réplica et son affinité de nœud l'ancre sur un seul worker : si ce worker tombe, la Gateway n'est pas recréée et plus aucun trafic externe n'entre dans le cluster, alors même que les Pods de `fleetman` tournent toujours. C'est la conséquence du choix technique de la section 7 (point d'entrée unique). Amélioration possible : supprimer l'affinité ou déployer plusieurs réplicas du contrôleur répartis sur les deux workers.
 
-Preuves : voir la section 10 (Q5).
+Preuves : voir la section 11 (Q5).
 
 ---
 
@@ -350,11 +351,80 @@ Le CNI du cluster est **kindnet** (CNI par défaut des versions récentes de kin
 
 Résultat : depuis l'extérieur, le seul chemin est Gateway → web-app ; depuis un autre namespace, aucun Pod de `fleetman` n'est joignable ; aucun Pod ne sort vers internet hormis le DNS. Les policies étant scopées à un namespace, les flux du contrôleur Gateway lui-même (`nginx-gateway`) ne sont pas régis par ces règles.
 
-Preuves : voir la section 10 (Q7).
+Preuves : voir la section 11 (Q7).
 
 ---
 
-## 10. Preuves de fonctionnement
+## 10. Sécurité des conteneurs
+
+Les conteneurs s'exécutent avec le moins de privilèges possible. Les images Fleetman étant construites pour tourner en root, la configuration est imposée par Kubernetes plutôt que par les images.
+
+### Configuration commune (library chart)
+
+Les règles sont écrites une seule fois dans `charts/fleetman-chart-library/templates/_deployment.tpl` et s'appliquent donc à tous les composants.
+
+**Au niveau du Pod** (`spec.securityContext`) :
+
+| Paramètre | Valeur | Rôle |
+| --------- | ------ | ---- |
+| `runAsNonRoot` | `true` | Kubernetes refuse de démarrer un conteneur qui tournerait en root |
+| `runAsUser` | `values.yaml` (1000 par défaut) | UID imposé, puisque les images tournent en root par défaut |
+| `seccompProfile.type` | `RuntimeDefault` | Filtre les appels système dangereux ; exigé par le profil `restricted` |
+
+**Au niveau du conteneur** (`containers[].securityContext`) :
+
+| Paramètre | Valeur | Rôle |
+| --------- | ------ | ---- |
+| `allowPrivilegeEscalation` | `false` | Interdit d'obtenir plus de droits qu'au démarrage (setuid, sudo) |
+| `readOnlyRootFilesystem` | `true` | Le système de fichiers de l'image ne peut pas être modifié |
+| `capabilities.drop` | `[ALL]` | Retire toutes les capacités Linux (ouvrir un port < 1024, changer de propriétaire…) |
+
+### Utilisateur et dossiers inscriptibles par composant
+
+Le système de fichiers étant en lecture seule, chaque dossier où une application doit écrire est monté avec un volume `emptyDir`, déclaré dans le `values.yaml` du composant.
+
+| Composant | UID | Dossiers inscriptibles | Raison |
+| --------- | --- | ---------------------- | ------ |
+| position-simulator, position-tracker, api-gateway | 1000 | `/tmp` | Fichiers temporaires de Spring Boot et Tomcat |
+| queue | 1000 | `/apache-activemq-5.17.3/data`, `/apache-activemq-5.17.3/tmp`, `/tmp` | Messages (KahaDB), logs et fichiers temporaires d'ActiveMQ |
+| mongodb | 999 (utilisateur `mongodb` de l'image officielle) | `/data/db` (PVC), `/data/configdb`, `/tmp` | Base de données, configuration, socket de `mongod` |
+| web-app | 101 (utilisateur `nginx` de l'image) | `/var/cache/nginx`, `/tmp` | Fichiers temporaires de nginx, fichier PID |
+
+### Adaptation de nginx (web-app)
+
+Sans capacités et sans root, nginx ne peut ni écouter sur le port 80 ni écrire son PID dans `/var/run`. Le `nginx.conf` fourni par le ConfigMap a donc été adapté :
+
+- `listen 8080;` au lieu de `listen 80;` ;
+- `pid /tmp/nginx.pid;`.
+
+Le Service garde le port 80 (`targetPort: 8080`) : la HTTPRoute n'a pas changé. En revanche, la NetworkPolicy `gateway-to-web-app` autorise désormais le port **8080**, car une NetworkPolicy filtre sur le port du Pod et non sur celui du Service.
+
+### Profil `restricted` des Pod Security Standards
+
+Le namespace `fleetman` (`argocd/platform/namespace.yaml`) applique le profil `restricted` :
+
+| Label | Effet |
+| ----- | ----- |
+| `pod-security.kubernetes.io/enforce: restricted` | Tout Pod non conforme est **refusé** à la création |
+| `pod-security.kubernetes.io/enforce-version: latest` | Utilise la version du profil correspondant au cluster |
+| `pod-security.kubernetes.io/warn: restricted` | Affiche un avertissement en cas de non-conformité |
+
+Le profil a d'abord été activé en `warn` seul, puis passé en `enforce` une fois tous les Pods conformes, pour ne pas bloquer le déploiement.
+
+Pour vérifier qu'un Pod non conforme est bien refusé :
+
+```bash
+kubectl run test-root --image=nginx -n fleetman
+# Error from server (Forbidden): ... violates PodSecurity "restricted:latest"
+```
+
+**Limite connue :** `runAsGroup` n'est pas défini : les processus tournent avec le GID 0. Ce n'est pas interdit par le profil `restricted` et ne donne aucun privilège root, mais fixer `runAsGroup` renforcerait encore l'isolation.
+
+Preuves : voir la section 11 (Q6).
+
+---
+
+## 11. Preuves de fonctionnement
 
 Les captures sont stockées dans le dossier `preuves/`, classées par question.
 
